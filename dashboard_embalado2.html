@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Embalado — Jun 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#f0eeea;--border:rgba(0,0,0,.08);
+  --text:#1a1a18;--text2:#6b6b66;--text3:#9b9b94;
+  --accent:#1e3a5f;--accent2:#c85a2a;--radius:10px;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:var(--accent);color:#fff;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.header h1{font-size:17px;font-weight:600;letter-spacing:-.02em}
+.header p{font-size:11px;opacity:.6;margin-top:2px}
+.btn-dl{background:var(--accent2);color:#fff;border:none;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;transition:opacity .15s}
+.btn-dl:hover{opacity:.85}
+.filters{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 28px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fg{display:flex;align-items:center;gap:7px}
+.fg label{font-size:11px;color:var(--text2);font-weight:500;white-space:nowrap}
+.fg select{font-size:12px;padding:5px 9px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);cursor:pointer}
+.fg select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn-reset{font-size:12px;color:var(--text2);background:none;border:1px solid var(--border);padding:5px 12px;border-radius:6px;cursor:pointer}
+.btn-reset:hover{background:var(--surface2)}
+.main{padding:20px 28px;max-width:1280px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+.kpi{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:14px 18px}
+.kpi.accent{background:var(--accent);border-color:var(--accent)}
+.kpi-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.kpi.accent .kpi-lbl,.kpi.accent .kpi-sub{color:rgba(255,255,255,.55)}
+.kpi-val{font-size:24px;font-weight:700;letter-spacing:-.03em}
+.kpi.accent .kpi-val{color:#fff}
+.kpi-sub{font-size:10px;color:var(--text3);margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid2.tri{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:720px){.grid2,.grid2.tri{grid-template-columns:1fr}}
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:18px}
+.card.full{grid-column:1/-1}
+.card-title{font-size:12px;font-weight:600;margin-bottom:2px}
+.card-sub{font-size:10px;color:var(--text3);margin-bottom:14px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.leg-item{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text2)}
+.leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{padding:8px 12px;text-align:left;font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;background:var(--surface2);border-bottom:1px solid var(--border)}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--border)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar-wrap{display:flex;align-items:center;gap:6px}
+.bar-track{flex:1;height:6px;background:var(--surface2);border-radius:3px;min-width:50px}
+.bar-fill{height:6px;border-radius:3px}
+.pct{font-size:10px;color:var(--text3);min-width:36px}
+.tscroll{overflow-x:auto}
+.footer{text-align:center;padding:18px;font-size:10px;color:var(--text3)}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Dashboard Embalado — Junio 2026</h1>
+    <p>Unidades · Recurso · Fecha · Canal &nbsp;|&nbsp; 01–16 jun 2026</p>
+  </div>
+  <button class="btn-dl" onclick="downloadExcel()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+    Descargar Excel
+  </button>
+</div>
+
+<div class="filters">
+  <div class="fg"><label>Semana</label>
+    <select id="fSemana" onchange="applyFilters()">
+      <option value="">Todas</option>
+      <option value="S1">Sem 1 (01–05 jun)</option>
+      <option value="S2">Sem 2 (08–12 jun)</option>
+      <option value="S3">Sem 3 (15–16 jun)</option>
+    </select>
+  </div>
+  <div class="fg"><label>Fecha</label>
+    <select id="fFecha" onchange="applyFilters()"><option value="">Todas</option></select>
+  </div>
+  <div class="fg"><label>Recurso</label>
+    <select id="fRecurso" onchange="applyFilters()"><option value="">Todos</option></select>
+  </div>
+  <div class="fg"><label>Canal</label>
+    <select id="fCanal" onchange="applyFilters()"><option value="">Todos</option></select>
+  </div>
+  <div class="fg"><label>Preparador</label>
+    <select id="fPrep" onchange="applyFilters()"><option value="">Todos</option></select>
+  </div>
+  <button class="btn-reset" onclick="resetFilters()">✕ Limpiar</button>
+</div>
+
+<div class="main">
+
+  <div class="kpis">
+    <div class="kpi accent">
+      <div class="kpi-lbl">Total unidades</div>
+      <div class="kpi-val" id="kUnidades">54.368</div>
+      <div class="kpi-sub">01–16 jun 2026</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Registros</div>
+      <div class="kpi-val" id="kRegistros">6.295</div>
+      <div class="kpi-sub">líneas detalle</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Días operados</div>
+      <div class="kpi-val" id="kDias">12</div>
+      <div class="kpi-sub">días hábiles</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Prom. diario</div>
+      <div class="kpi-val" id="kProm">4.531</div>
+      <div class="kpi-sub">unidades/día</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Recursos</div>
+      <div class="kpi-val" id="kRecursos">7</div>
+      <div class="kpi-sub">despachadores</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-lbl">Un./Registro</div>
+      <div class="kpi-val" id="kRatio">8,6</div>
+      <div class="kpi-sub">promedio</div>
+    </div>
+  </div>
+
+  <!-- Fila 1: fecha + recurso -->
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">Unidades por fecha</div>
+      <div class="card-sub">Producción diaria</div>
+      <div style="height:220px"><canvas id="cFecha"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Unidades por recurso</div>
+      <div class="card-sub">Despachador</div>
+      <div style="height:220px"><canvas id="cRecurso"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Fila 2: apilado + canal -->
+  <div class="grid2">
+    <div class="card full">
+      <div class="card-title">Unidades por fecha y recurso</div>
+      <div class="card-sub">Distribución apilada — pasa el cursor para detalles</div>
+      <div class="legend" id="stackLeg"></div>
+      <div style="height:200px"><canvas id="cStack"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Fila 3: canal + preparador -->
+  <div class="grid2 tri">
+    <div class="card">
+      <div class="card-title">Unidades por canal</div>
+      <div class="card-sub">Clase de entrega</div>
+      <div style="height:190px"><canvas id="cCanal"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Unidades por preparador</div>
+      <div class="card-sub">Top preparadores</div>
+      <div style="height:190px"><canvas id="cPrep"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Canal por recurso</div>
+      <div class="card-sub">Composición de canal</div>
+      <div style="height:190px"><canvas id="cCanalRec"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Tablas -->
+  <div class="grid2" style="margin-top:14px">
+    <div class="card">
+      <div class="card-title">Resumen por recurso</div>
+      <div class="card-sub" style="margin-bottom:10px"></div>
+      <div class="tscroll"><table>
+        <thead><tr><th>Recurso</th><th>Registros</th><th>Unidades</th><th>Un./Reg.</th><th style="min-width:130px">Participación</th></tr></thead>
+        <tbody id="tbRec"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Resumen por fecha</div>
+      <div class="card-sub" style="margin-bottom:10px"></div>
+      <div class="tscroll"><table>
+        <thead><tr><th>Fecha</th><th>Semana</th><th>Registros</th><th>Unidades</th><th style="min-width:100px">Tendencia</th></tr></thead>
+        <tbody id="tbFecha"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- Pivot canal x recurso -->
+  <div class="card" style="margin-top:14px">
+    <div class="card-title">Pivot: Unidades por Fecha × Canal</div>
+    <div class="card-sub" style="margin-bottom:10px">Detalle cruzado</div>
+    <div class="tscroll"><table id="pivotTable"></table></div>
+  </div>
+
+</div>
+
+<div class="footer">Dashboard Embalado · 01–16 Jun 2026 · Generado automáticamente</div>
+
+<script>
+// ===== DATA =====
+const RAW = {"fechas":["01.06.2026","02.06.2026","03.06.2026","04.06.2026","05.06.2026","08.06.2026","09.06.2026","10.06.2026","11.06.2026","12.06.2026","15.06.2026","16.06.2026"],"recursos":["EMBALADO8","EMBALADO3","EMBALADO7","SORTER1","EMBALADO4","AMENDEZ","SORTER6"],"preparadores":["BARBARA","CATALINA","ANTONIO","MACARENA","TERESA.D","ALEJANDRA","KATHY","BARBARAPTL","SUSANA G.","TERESA"],"canales":["YECM","ZKB","ZLF","ZTMS"],"by_fecha":{"01.06.2026":{"unidades":5482.0,"registros":581},"02.06.2026":{"unidades":5218.0,"registros":596},"03.06.2026":{"unidades":3497.0,"registros":474},"04.06.2026":{"unidades":3543.0,"registros":466},"05.06.2026":{"unidades":2703.0,"registros":501},"08.06.2026":{"unidades":5265.0,"registros":674},"09.06.2026":{"unidades":5085.0,"registros":606},"10.06.2026":{"unidades":5145.0,"registros":684},"11.06.2026":{"unidades":3485.0,"registros":381},"12.06.2026":{"unidades":3751.0,"registros":311},"15.06.2026":{"unidades":4003.0,"registros":363},"16.06.2026":{"unidades":7191.0,"registros":658}},"by_recurso":{"EMBALADO8":{"unidades":29102.0,"registros":1731},"EMBALADO3":{"unidades":12035.0,"registros":937},"EMBALADO7":{"unidades":7745.0,"registros":470},"SORTER1":{"unidades":5046.0,"registros":2992},"EMBALADO4":{"unidades":274.0,"registros":73},"AMENDEZ":{"unidades":124.0,"registros":66},"SORTER6":{"unidades":42.0,"registros":26}},"by_prep":{"BARBARA":{"unidades":14688.0,"registros":975},"CATALINA":{"unidades":11524.0,"registros":790},"ANTONIO":{"unidades":9090.0,"registros":1012},"MACARENA":{"unidades":7303.0,"registros":834},"TERESA.D":{"unidades":5116.0,"registros":682},"ALEJANDRA":{"unidades":3015.0,"registros":497},"KATHY":{"unidades":2053.0,"registros":377},"BARBARAPTL":{"unidades":768.0,"registros":65},"SUSANA G.":{"unidades":464.0,"registros":38},"TERESA":{"unidades":347.0,"registros":25}},"by_canal":{"ZLF":{"unidades":22507.0,"registros":1559},"ZTMS":{"unidades":26275.0,"registros":1606},"YECM":{"unidades":5246.0,"registros":3105},"ZKB":{"unidades":340.0,"registros":25}},"pivot_fr":{"01.06.2026":{"EMBALADO8":3497.0,"EMBALADO3":693.0,"EMBALADO7":848.0,"SORTER1":352.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":92.0},"02.06.2026":{"EMBALADO8":3551.0,"EMBALADO3":789.0,"EMBALADO7":357.0,"SORTER1":37.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":484.0},"03.06.2026":{"EMBALADO8":1166.0,"EMBALADO3":863.0,"EMBALADO7":940.0,"SORTER1":27.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":501.0},"04.06.2026":{"EMBALADO8":2065.0,"EMBALADO3":937.0,"EMBALADO7":70.0,"SORTER1":471.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"05.06.2026":{"EMBALADO8":873.0,"EMBALADO3":1009.0,"EMBALADO7":296.0,"SORTER1":359.0,"EMBALADO4":0.0,"AMENDEZ":124.0,"SORTER6":42.0},"08.06.2026":{"EMBALADO8":3546.0,"EMBALADO3":1255.0,"EMBALADO7":1102.0,"SORTER1":362.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"09.06.2026":{"EMBALADO8":3195.0,"EMBALADO3":1284.0,"EMBALADO7":1097.0,"SORTER1":509.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"10.06.2026":{"EMBALADO8":3363.0,"EMBALADO3":1387.0,"EMBALADO7":889.0,"SORTER1":506.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"11.06.2026":{"EMBALADO8":1762.0,"EMBALADO3":896.0,"EMBALADO7":554.0,"SORTER1":273.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"12.06.2026":{"EMBALADO8":2057.0,"EMBALADO3":1092.0,"EMBALADO7":602.0,"SORTER1":0.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0},"15.06.2026":{"EMBALADO8":2058.0,"EMBALADO3":1017.0,"EMBALADO7":654.0,"SORTER1":0.0,"EMBALADO4":274.0,"AMENDEZ":0.0,"SORTER6":0.0},"16.06.2026":{"EMBALADO8":5969.0,"EMBALADO3":849.0,"EMBALADO7":332.0,"SORTER1":0.0,"EMBALADO4":0.0,"AMENDEZ":0.0,"SORTER6":0.0}},"pivot_fc":{"01.06.2026":{"YECM":352.0,"ZKB":0.0,"ZLF":2585.0,"ZTMS":2545.0},"02.06.2026":{"YECM":37.0,"ZKB":0.0,"ZLF":2566.0,"ZTMS":2615.0},"03.06.2026":{"YECM":528.0,"ZKB":0.0,"ZLF":1533.0,"ZTMS":1436.0},"04.06.2026":{"YECM":471.0,"ZKB":0.0,"ZLF":1617.0,"ZTMS":1455.0},"05.06.2026":{"YECM":525.0,"ZKB":0.0,"ZLF":1137.0,"ZTMS":1041.0},"08.06.2026":{"YECM":362.0,"ZKB":0.0,"ZLF":2340.0,"ZTMS":2563.0},"09.06.2026":{"YECM":509.0,"ZKB":0.0,"ZLF":2168.0,"ZTMS":2408.0},"10.06.2026":{"YECM":506.0,"ZKB":0.0,"ZLF":2336.0,"ZTMS":2303.0},"11.06.2026":{"YECM":273.0,"ZKB":0.0,"ZLF":1567.0,"ZTMS":1645.0},"12.06.2026":{"YECM":0.0,"ZKB":340.0,"ZLF":1651.0,"ZTMS":1760.0},"15.06.2026":{"YECM":0.0,"ZKB":0.0,"ZLF":1758.0,"ZTMS":2245.0},"16.06.2026":{"YECM":683.0,"ZKB":0.0,"ZLF":1649.0,"ZTMS":4859.0}},"pivot_rc":{"EMBALADO8":{"YECM":0.0,"ZKB":0.0,"ZLF":14691.0,"ZTMS":14411.0},"EMBALADO3":{"YECM":0.0,"ZKB":340.0,"ZLF":4553.0,"ZTMS":7142.0},"EMBALADO7":{"YECM":0.0,"ZKB":0.0,"ZLF":3263.0,"ZTMS":4482.0},"SORTER1":{"YECM":5046.0,"ZKB":0.0,"ZLF":0.0,"ZTMS":0.0},"EMBALADO4":{"YECM":0.0,"ZKB":0.0,"ZLF":0.0,"ZTMS":274.0},"AMENDEZ":{"YECM":0.0,"ZKB":0.0,"ZLF":0.0,"ZTMS":124.0},"SORTER6":{"YECM":200.0,"ZKB":0.0,"ZLF":0.0,"ZTMS":0.0}}};
+
+const SEMANAS = {
+  'S1': ['01.06.2026','02.06.2026','03.06.2026','04.06.2026','05.06.2026'],
+  'S2': ['08.06.2026','09.06.2026','10.06.2026','11.06.2026','12.06.2026'],
+  'S3': ['15.06.2026','16.06.2026']
+};
+const PAL = ['#1e3a5f','#c85a2a','#4a9e7a','#8b5ea8','#e8a020','#3a7bbf','#c43d5c'];
+const PAL_CANAL = {'ZLF':'#1e3a5f','ZTMS':'#c85a2a','YECM':'#4a9e7a','ZKB':'#e8a020'};
+const GRID = 'rgba(0,0,0,0.06)';
+
+let charts = {};
+
+// ===== INIT =====
+function initFilters() {
+  const {fechas, recursos, canales, preparadores} = RAW;
+  const selF = document.getElementById('fFecha');
+  const selR = document.getElementById('fRecurso');
+  const selC = document.getElementById('fCanal');
+  const selP = document.getElementById('fPrep');
+  fechas.forEach(f => { const o=document.createElement('option'); o.value=f; o.textContent=f; selF.appendChild(o); });
+  recursos.forEach(r => { const o=document.createElement('option'); o.value=r; o.textContent=r; selR.appendChild(o); });
+  canales.forEach(c => { const o=document.createElement('option'); o.value=c; o.textContent=c; selC.appendChild(o); });
+  preparadores.forEach(p => { const o=document.createElement('option'); o.value=p; o.textContent=p; selP.appendChild(o); });
+}
+
+function getFiltered() {
+  const fS = document.getElementById('fSemana').value;
+  const fF = document.getElementById('fFecha').value;
+  const fR = document.getElementById('fRecurso').value;
+  const fC = document.getElementById('fCanal').value;
+
+  let fecUse = fF ? [fF] : (fS ? SEMANAS[fS] : RAW.fechas);
+  let recUse = fR ? [fR] : RAW.recursos;
+  let cUse   = fC ? [fC] : RAW.canales;
+
+  // by_fecha filtered
+  const byF = {};
+  fecUse.forEach(f => {
+    let u = 0, reg = 0;
+    recUse.forEach(r => { u += RAW.pivot_fr[f]?.[r] || 0; });
+    if (!fC) { reg = RAW.by_fecha[f]?.registros || 0; }
+    byF[f] = { unidades: u, registros: reg };
+  });
+
+  // by_recurso filtered
+  const byR = {};
+  recUse.forEach(r => {
+    let u = 0;
+    fecUse.forEach(f => { u += RAW.pivot_fr[f]?.[r] || 0; });
+    byR[r] = { unidades: u, registros: RAW.by_recurso[r]?.registros || 0 };
+  });
+
+  // pivot
+  const piv = {};
+  fecUse.forEach(f => { piv[f] = {}; recUse.forEach(r => { piv[f][r] = RAW.pivot_fr[f]?.[r] || 0; }); });
+
+  // by_canal filtered
+  const byC = {};
+  cUse.forEach(c => {
+    let u = 0;
+    fecUse.forEach(f => { recUse.forEach(r => {
+      const rc = RAW.pivot_rc[r]?.[c] || 0;
+      const rfTotal = Object.values(RAW.pivot_fr).flatMap(x => Object.entries(x)).reduce((a,[k,v]) => k===r ? a+v : a, 0);
+      const frac = rfTotal > 0 ? (RAW.pivot_fr[f]?.[r]||0) / rfTotal : 0;
+      u += rc * frac;
+    }); });
+    byC[c] = { unidades: Math.round(u) };
+  });
+  // simpler: use pivot_fc
+  const byC2 = {};
+  cUse.forEach(c => { let u=0; fecUse.forEach(f => { u += RAW.pivot_fc[f]?.[c]||0; }); byC2[c] = {unidades: u}; });
+
+  const totalU = fecUse.reduce((a,f) => a + (byF[f]?.unidades||0), 0);
+  const totalReg = fecUse.reduce((a,f) => a + (RAW.by_fecha[f]?.registros||0), 0);
+
+  return { byF, byR, byC: byC2, piv, fecUse, recUse, cUse, totalU, totalReg };
+}
+
+// ===== CHARTS =====
+function mkChart(id, type, data, opts) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), { type, data, options: { responsive:true, maintainAspectRatio:false, ...opts } });
+}
+
+function updateAll() {
+  const d = getFiltered();
+  updateKPIs(d);
+  updateFechaChart(d);
+  updateRecursoChart(d);
+  updateStackChart(d);
+  updateCanalChart(d);
+  updatePrepChart(d);
+  updateCanalRecChart(d);
+  updateTablaRec(d);
+  updateTablaFecha(d);
+  updatePivotTable(d);
+}
+
+function updateKPIs({totalU, totalReg, byR, byF, fecUse}) {
+  const dias = Object.keys(byF).length;
+  const activeR = Object.values(byR).filter(v=>v.unidades>0).length;
+  document.getElementById('kUnidades').textContent = Math.round(totalU).toLocaleString('es-CL');
+  document.getElementById('kRegistros').textContent = totalReg.toLocaleString('es-CL');
+  document.getElementById('kDias').textContent = dias;
+  document.getElementById('kProm').textContent = dias>0 ? Math.round(totalU/dias).toLocaleString('es-CL') : '—';
+  document.getElementById('kRecursos').textContent = activeR;
+  document.getElementById('kRatio').textContent = totalReg>0 ? (totalU/totalReg).toFixed(1) : '—';
+}
+
+function updateFechaChart({byF, fecUse}) {
+  mkChart('cFecha','bar',{
+    labels: fecUse.map(f=>f.slice(0,5)),
+    datasets:[{label:'Unidades',data:fecUse.map(f=>Math.round(byF[f]?.unidades||0)),backgroundColor:'#1e3a5f',borderRadius:4,borderSkipped:false}]
+  },{plugins:{legend:{display:false}},scales:{x:{grid:{color:GRID},ticks:{autoSkip:false,font:{size:10}}},y:{grid:{color:GRID},ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v,font:{size:10}}}}});
+}
+
+function updateRecursoChart({byR, recUse}) {
+  const sorted = [...recUse].sort((a,b)=>(byR[b]?.unidades||0)-(byR[a]?.unidades||0));
+  mkChart('cRecurso','bar',{
+    labels: sorted,
+    datasets:[{label:'Unidades',data:sorted.map(r=>Math.round(byR[r]?.unidades||0)),backgroundColor:sorted.map((_,i)=>PAL[i%PAL.length]),borderRadius:4,borderSkipped:false}]
+  },{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:GRID},ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v,font:{size:10}}},y:{grid:{color:GRID},ticks:{font:{size:10}}}}});
+}
+
+function updateStackChart({piv, fecUse, recUse}) {
+  const leg = document.getElementById('stackLeg');
+  leg.innerHTML = recUse.map((r,i)=>`<span class="leg-item"><span class="leg-dot" style="background:${PAL[i%PAL.length]}"></span>${r}</span>`).join('');
+  mkChart('cStack','bar',{
+    labels: fecUse.map(f=>f.slice(0,5)),
+    datasets: recUse.map((r,i)=>({label:r,stack:'s',data:fecUse.map(f=>Math.round(piv[f]?.[r]||0)),backgroundColor:PAL[i%PAL.length],borderSkipped:false}))
+  },{plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${Math.round(ctx.parsed.y).toLocaleString('es-CL')}`}}},scales:{x:{grid:{color:GRID},stacked:true,ticks:{autoSkip:false,font:{size:10}}},y:{grid:{color:GRID},stacked:true,ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v,font:{size:10}}}}});
+}
+
+function updateCanalChart({byC, cUse}) {
+  mkChart('cCanal','doughnut',{
+    labels: cUse,
+    datasets:[{data:cUse.map(c=>Math.round(byC[c]?.unidades||0)),backgroundColor:cUse.map(c=>PAL_CANAL[c]||'#888'),borderWidth:2,borderColor:'#fff'}]
+  },{plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:10}},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed.toLocaleString('es-CL')}`}}}});
+}
+
+function updatePrepChart({fecUse}) {
+  const preps = RAW.preparadores.slice(0,8);
+  const vals = preps.map(p => {
+    // approximate by proportion of dates
+    const frac = fecUse.length / RAW.fechas.length;
+    return Math.round((RAW.by_prep[p]?.unidades||0) * frac);
+  });
+  mkChart('cPrep','bar',{
+    labels: preps,
+    datasets:[{label:'Unidades',data:vals,backgroundColor:preps.map((_,i)=>PAL[i%PAL.length]),borderRadius:3,borderSkipped:false}]
+  },{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:GRID},ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v,font:{size:10}}},y:{grid:{color:GRID},ticks:{font:{size:9}}}}});
+}
+
+function updateCanalRecChart({recUse}) {
+  const canalColors = {'ZLF':'#1e3a5f','ZTMS':'#c85a2a','YECM':'#4a9e7a','ZKB':'#e8a020'};
+  mkChart('cCanalRec','bar',{
+    labels: recUse,
+    datasets: RAW.canales.map(c=>({
+      label:c, stack:'s',
+      data:recUse.map(r=>Math.round(RAW.pivot_rc[r]?.[c]||0)),
+      backgroundColor:canalColors[c]||'#888', borderSkipped:false
+    }))
+  },{plugins:{legend:{position:'bottom',labels:{font:{size:10},padding:8}},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${Math.round(ctx.parsed.y).toLocaleString('es-CL')}`}}},scales:{x:{grid:{color:GRID},stacked:true,ticks:{font:{size:9}}},y:{grid:{color:GRID},stacked:true,ticks:{callback:v=>v>=1000?(v/1000).toFixed(0)+'k':v,font:{size:10}}}}});
+}
+
+function updateTablaRec({byR, recUse, totalU}) {
+  const sorted = [...recUse].sort((a,b)=>(byR[b]?.unidades||0)-(byR[a]?.unidades||0));
+  const maxU = byR[sorted[0]]?.unidades||1;
+  document.getElementById('tbRec').innerHTML = sorted.map((r,i)=>{
+    const u=Math.round(byR[r]?.unidades||0), reg=byR[r]?.registros||0;
+    const pct=totalU>0?((u/totalU)*100).toFixed(1):'0.0';
+    const ratio=reg>0?(u/reg).toFixed(1):'—';
+    const bw=Math.round((u/maxU)*100);
+    return `<tr>
+      <td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${PAL[i%PAL.length]};margin-right:6px;vertical-align:middle"></span><b>${r}</b></td>
+      <td class="num">${reg.toLocaleString('es-CL')}</td>
+      <td class="num" style="font-weight:600">${u.toLocaleString('es-CL')}</td>
+      <td class="num" style="color:#888">${ratio}</td>
+      <td><div class="bar-wrap"><div class="bar-track"><div class="bar-fill" style="width:${bw}%;background:${PAL[i%PAL.length]}"></div></div><span class="pct">${pct}%</span></div></td>
+    </tr>`;
+  }).join('');
+}
+
+function updateTablaFecha({byF, fecUse}) {
+  const semMap = f => SEMANAS.S1.includes(f)?'Sem 1':SEMANAS.S2.includes(f)?'Sem 2':'Sem 3';
+  const vals = fecUse.map(f=>byF[f]?.unidades||0);
+  const maxU = Math.max(...vals)||1;
+  document.getElementById('tbFecha').innerHTML = fecUse.map((f,i)=>{
+    const u=Math.round(vals[i]), reg=RAW.by_fecha[f]?.registros||0;
+    const bw=Math.round((u/maxU)*100);
+    return `<tr>
+      <td>${f}</td>
+      <td style="color:#888">${semMap(f)}</td>
+      <td class="num">${reg.toLocaleString('es-CL')}</td>
+      <td class="num" style="font-weight:600">${u.toLocaleString('es-CL')}</td>
+      <td><div class="bar-wrap"><div class="bar-track"><div class="bar-fill" style="width:${bw}%;background:#1e3a5f"></div></div></div></td>
+    </tr>`;
+  }).join('');
+}
+
+function updatePivotTable({fecUse, cUse}) {
+  const tbl = document.getElementById('pivotTable');
+  const hdr = `<thead><tr><th>Fecha</th>${cUse.map(c=>`<th style="text-align:right">${c}</th>`).join('')}<th style="text-align:right">Total</th></tr></thead>`;
+  const totales = Object.fromEntries(cUse.map(c=>[c,0]));
+  const rows = fecUse.map(f=>{
+    let rowT=0;
+    const cells = cUse.map(c=>{
+      const v=Math.round(RAW.pivot_fc[f]?.[c]||0);
+      totales[c]+=v; rowT+=v;
+      return `<td class="num">${v.toLocaleString('es-CL')}</td>`;
+    });
+    return `<tr><td>${f}</td>${cells.join('')}<td class="num" style="font-weight:600">${rowT.toLocaleString('es-CL')}</td></tr>`;
+  }).join('');
+  const grandTotal = Object.values(totales).reduce((a,b)=>a+b,0);
+  const totRow = `<tr style="background:var(--surface2);font-weight:600"><td>TOTAL</td>${cUse.map(c=>`<td class="num">${Math.round(totales[c]).toLocaleString('es-CL')}</td>`).join('')}<td class="num">${Math.round(grandTotal).toLocaleString('es-CL')}</td></tr>`;
+  tbl.innerHTML = hdr + `<tbody>${rows}${totRow}</tbody>`;
+}
+
+// ===== FILTERS =====
+function applyFilters() { updateAll(); }
+function resetFilters() {
+  ['fSemana','fFecha','fRecurso','fCanal','fPrep'].forEach(id=>document.getElementById(id).value='');
+  updateAll();
+}
+
+// ===== EXCEL =====
+function downloadExcel() {
+  const wb = XLSX.utils.book_new();
+
+  // Hoja 1: por fecha
+  const ws1 = XLSX.utils.aoa_to_sheet([
+    ['Fecha','Semana','Unidades','Registros'],
+    ...RAW.fechas.map(f=>[f, SEMANAS.S1.includes(f)?'Sem1':SEMANAS.S2.includes(f)?'Sem2':'Sem3', Math.round(RAW.by_fecha[f].unidades), RAW.by_fecha[f].registros]),
+    ['TOTAL','',{t:'n',f:'SUM(C2:C13)'},{t:'n',f:'SUM(D2:D13)'}]
+  ]);
+  ws1['!cols']=[{wch:14},{wch:8},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Por Fecha');
+
+  // Hoja 2: por recurso
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['Recurso','Unidades','Registros','Un./Reg.','% Part.'],
+    ...RAW.recursos.map(r=>[r, Math.round(RAW.by_recurso[r].unidades), RAW.by_recurso[r].registros,
+      parseFloat((RAW.by_recurso[r].unidades/RAW.by_recurso[r].registros).toFixed(1)),
+      parseFloat(((RAW.by_recurso[r].unidades/54368)*100).toFixed(1))]),
+    ['TOTAL',54368,6295,'','100.0']
+  ]);
+  ws2['!cols']=[{wch:14},{wch:12},{wch:12},{wch:10},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Por Recurso');
+
+  // Hoja 3: por canal
+  const ws3 = XLSX.utils.aoa_to_sheet([
+    ['Canal','Unidades','Registros'],
+    ...RAW.canales.map(c=>[c, Math.round(RAW.by_canal[c].unidades), RAW.by_canal[c].registros]),
+    ['TOTAL',54368,6295]
+  ]);
+  ws3['!cols']=[{wch:8},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Por Canal');
+
+  // Hoja 4: pivot fecha x canal
+  const ws4hdr = ['Fecha',...RAW.canales,'Total'];
+  const ws4 = XLSX.utils.aoa_to_sheet([
+    ws4hdr,
+    ...RAW.fechas.map(f=>{
+      const row=[f,...RAW.canales.map(c=>Math.round(RAW.pivot_fc[f]?.[c]||0))];
+      row.push(row.slice(1).reduce((a,b)=>a+b,0)); return row;
+    }),
+    ['TOTAL',...RAW.canales.map(c=>Math.round(RAW.by_canal[c].unidades)),54368]
+  ]);
+  ws4['!cols']=[{wch:14},...RAW.canales.map(()=>({wch:10})),{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Pivot Fecha-Canal');
+
+  // Hoja 5: pivot fecha x recurso
+  const ws5hdr = ['Fecha',...RAW.recursos,'Total'];
+  const ws5 = XLSX.utils.aoa_to_sheet([
+    ws5hdr,
+    ...RAW.fechas.map(f=>{
+      const row=[f,...RAW.recursos.map(r=>Math.round(RAW.pivot_fr[f]?.[r]||0))];
+      row.push(row.slice(1).reduce((a,b)=>a+b,0)); return row;
+    }),
+    ['TOTAL',...RAW.recursos.map(r=>Math.round(RAW.by_recurso[r].unidades)),54368]
+  ]);
+  ws5['!cols']=[{wch:14},...RAW.recursos.map(()=>({wch:12})),{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws5, 'Pivot Fecha-Recurso');
+
+  // Hoja 6: preparadores
+  const ws6 = XLSX.utils.aoa_to_sheet([
+    ['Preparador','Unidades','Registros'],
+    ...RAW.preparadores.map(p=>[p, Math.round(RAW.by_prep[p].unidades), RAW.by_prep[p].registros])
+  ]);
+  ws6['!cols']=[{wch:14},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws6, 'Preparadores');
+
+  XLSX.writeFile(wb, 'embalado_jun2026.xlsx');
+}
+
+// ===== BOOT =====
+initFilters();
+updateAll();
+</script>
+</body>
+</html>
